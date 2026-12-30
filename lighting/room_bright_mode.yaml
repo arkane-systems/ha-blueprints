@@ -1,0 +1,111 @@
+blueprint:
+  name: Room bright mode
+  description: While a room's bright-mode boolean is on, suspend that room's Adaptive
+    Lighting and drive its lights to full-brightness cool white. When the boolean
+    turns off, hand the lights back to Adaptive Lighting.
+  domain: automation
+  author: Alistair Young
+  source_url: https://github.com/arkane-systems/ha-blueprints/blob/master/lighting/room_bright_mode.yaml
+  homeassistant:
+    min_version: 2026.3.0
+  input:
+    room:
+      name: Room
+      icon: mdi:home-lightbulb
+      input:
+        bright_mode_boolean:
+          name: Bright mode toggle
+          description: The input_boolean that switches this room's bright mode on
+            and off.
+          selector:
+            entity:
+              domain:
+              - input_boolean
+              multiple: false
+              reorder: false
+        adaptive_lighting_switch:
+          name: Adaptive Lighting switch
+          description: The room's main Adaptive Lighting switch (not the sleep/brightness/color
+            sub-switches).
+          selector:
+            entity:
+              domain:
+              - switch
+              integration: adaptive_lighting
+              multiple: false
+              reorder: false
+        target_lights:
+          name: Lights
+          description: The lights to set to bright mode.
+          selector:
+            target:
+              entity:
+              - domain:
+                - light
+    settings:
+      name: Settings
+      icon: mdi:cog
+      collapsed: true
+      input:
+        brightness_pct:
+          name: Brightness
+          default: 100
+          selector:
+            number:
+              min: 1.0
+              max: 100.0
+              unit_of_measurement: '%'
+              mode: slider
+              step: 1.0
+        color_temp_kelvin:
+          name: Colour temperature
+          default: 6500
+          selector:
+            color_temp:
+              unit: kelvin
+              min: 2000
+              max: 6500
+        transition:
+          name: Transition
+          default: 2
+          selector:
+            number:
+              min: 0.0
+              max: 30.0
+              step: 0.5
+              unit_of_measurement: seconds
+              mode: box
+mode: restart
+triggers:
+- trigger: state
+  entity_id: !input bright_mode_boolean
+  from: 'off'
+  to: 'on'
+  id: enable
+- trigger: state
+  entity_id: !input bright_mode_boolean
+  from: 'on'
+  to: 'off'
+  id: disable
+actions:
+- choose:
+  - conditions:
+    - condition: trigger
+      id: enable
+    sequence:
+    - action: switch.turn_off
+      target:
+        entity_id: !input adaptive_lighting_switch
+    - action: light.turn_on
+      target: !input target_lights
+      data:
+        brightness_pct: !input brightness_pct
+        color_temp_kelvin: !input color_temp_kelvin
+        transition: !input transition
+  - conditions:
+    - condition: trigger
+      id: disable
+    sequence:
+    - action: switch.turn_on
+      target:
+        entity_id: !input adaptive_lighting_switch

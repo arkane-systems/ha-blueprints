@@ -1,0 +1,104 @@
+blueprint:
+  name: Room night light
+  description: 'At night (day mode off), when presence is detected in a room whose
+    lights are off, turn them on at a low night-light brightness. When presence ends,
+    turn them off again, but only if they''re still at (about) the night-light level:
+    if someone deliberately turned them up, they''re treated as under manual control
+    and left alone.'
+  domain: automation
+  author: Alistair Young
+  source_url: https://github.com/arkane-systems/ha-blueprints/blob/master/lighting/room_night_light.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    room:
+      name: Room
+      icon: mdi:weather-night
+      input:
+        presence_sensor:
+          name: Presence sensor
+          description: The room's presence/occupancy sensor.
+          selector:
+            entity:
+              domain:
+              - binary_sensor
+              multiple: false
+              reorder: false
+        light:
+          name: Lights
+          description: The light (or light group) to use as the night light.
+          selector:
+            entity:
+              domain:
+              - light
+              multiple: false
+              reorder: false
+    settings:
+      name: Settings
+      icon: mdi:cog
+      collapsed: true
+      input:
+        night_brightness:
+          name: Night-light brightness
+          default: 20
+          selector:
+            number:
+              min: 1.0
+              max: 100.0
+              unit_of_measurement: '%'
+              mode: slider
+              step: 1.0
+        day_mode:
+          name: Day mode toggle
+          description: Night lights only operate while this is off.
+          default: input_boolean.day_mode
+          selector:
+            entity:
+              domain:
+              - input_boolean
+              multiple: false
+              reorder: false
+mode: restart
+variables:
+  light: !input light
+  night_brightness: !input night_brightness
+triggers:
+- trigger: state
+  entity_id: !input presence_sensor
+  to: 'on'
+  id: presence_on
+- trigger: state
+  entity_id: !input presence_sensor
+  to: 'off'
+  id: presence_off
+conditions:
+- condition: state
+  entity_id: !input day_mode
+  state: 'off'
+actions:
+- choose:
+  - conditions:
+    - condition: trigger
+      id: presence_on
+    - condition: state
+      entity_id: !input light
+      state: 'off'
+    sequence:
+    - action: light.turn_on
+      target:
+        entity_id: !input light
+      data:
+        brightness_pct: !input night_brightness
+  - conditions:
+    - condition: trigger
+      id: presence_off
+    - condition: state
+      entity_id: !input light
+      state: 'on'
+    - condition: template
+      value_template: '{{ (state_attr(light, ''brightness'') or 0) <= (night_brightness
+        * 2.55 + 5) }}'
+    sequence:
+    - action: light.turn_off
+      target:
+        entity_id: !input light

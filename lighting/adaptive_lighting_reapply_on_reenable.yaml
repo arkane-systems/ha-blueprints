@@ -1,0 +1,78 @@
+blueprint:
+  name: Adaptive Lighting re-apply on sub-switch re-enable
+  description: Turning a room's Adaptive Lighting "adapt brightness" or "adapt color"
+    sub-switch off lets you adjust that aspect of the lights by hand, but turning
+    it back on doesn't make Adaptive Lighting re-apply it. This re-applies whichever
+    aspects are now enabled as soon as a sub-switch comes back on. It does nothing
+    while the room's main Adaptive Lighting switch is off (e.g. in bright mode), and
+    never turns lights on.
+  domain: automation
+  author: Alistair Young
+  source_url: https://github.com/arkane-systems/ha-blueprints/blob/master/lighting/adaptive_lighting_reapply_on_reenable.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    room:
+      name: Room
+      icon: mdi:home-lightbulb
+      input:
+        main_switch:
+          name: Adaptive Lighting switch
+          description: The room's main Adaptive Lighting switch.
+          selector:
+            entity:
+              domain:
+              - switch
+              integration: adaptive_lighting
+              multiple: false
+              reorder: false
+        brightness_switch:
+          name: Adapt brightness switch
+          selector:
+            entity:
+              domain:
+              - switch
+              integration: adaptive_lighting
+              multiple: false
+              reorder: false
+        color_switch:
+          name: Adapt color switch
+          selector:
+            entity:
+              domain:
+              - switch
+              integration: adaptive_lighting
+              multiple: false
+              reorder: false
+        lights:
+          name: Lights
+          description: The lights to re-apply Adaptive Lighting to.
+          selector:
+            entity:
+              domain:
+              - light
+              multiple: true
+              reorder: false
+mode: restart
+variables:
+  brightness_switch: !input brightness_switch
+  color_switch: !input color_switch
+triggers:
+- trigger: state
+  entity_id:
+  - !input brightness_switch
+  - !input color_switch
+  from: 'off'
+  to: 'on'
+conditions:
+- condition: state
+  entity_id: !input main_switch
+  state: 'on'
+actions:
+- action: adaptive_lighting.apply
+  data:
+    entity_id: !input main_switch
+    lights: !input lights
+    adapt_brightness: '{{ is_state(brightness_switch, ''on'') }}'
+    adapt_color: '{{ is_state(color_switch, ''on'') }}'
+    turn_on_lights: false
